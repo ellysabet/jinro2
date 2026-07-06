@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>🔌 나도 PCB 설계자! 배선 퍼즐</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0d1321; --panel:#161f33; --panel2:#1c2742; --line:#2a3a5f;
+    --ink:#eef3ff; --dim:#8fa3c8;
+    --green:#3ddc84; --amber:#ffc145; --pink:#ff5e8a; --blue:#5aa7ff; --violet:#9b7bff;
+    --board:#0f2e1d; --boardline:#2e8b57;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{overscroll-behavior:none}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:'Jua','Malgun Gothic',sans-serif;
+    min-height:100vh; padding:16px 12px 50px;
+    background-image:
+      radial-gradient(circle at 15% 10%, rgba(61,220,132,.07), transparent 40%),
+      radial-gradient(circle at 85% 90%, rgba(255,193,69,.06), transparent 40%);
+  }
+  .wrap{max-width:520px;margin:0 auto}
+  .mono{font-family:'IBM Plex Mono','Courier New',monospace}
+
+  header{text-align:center;margin-bottom:12px}
+  header h1{font-size:1.55rem}
+  header p{color:var(--dim);font-size:.9rem;margin-top:4px}
+
+  /* level tabs */
+  .tabs{display:flex;gap:8px;margin-bottom:12px}
+  .tabs button{flex:1;font-family:inherit;font-size:.95rem;padding:10px 4px;border-radius:12px;
+    background:var(--panel);border:1px solid var(--line);color:var(--dim);cursor:pointer;position:relative}
+  .tabs button.on{background:var(--panel2);border-color:var(--green);color:var(--ink)}
+  .tabs button .chk{position:absolute;top:-7px;right:-4px;font-size:.9rem;display:none}
+  .tabs button.done .chk{display:block}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+  .goal{font-size:.92rem;color:var(--dim);line-height:1.55;margin-bottom:10px}
+  .goal b{color:var(--amber)}
+  .stat{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:.9rem}
+  .stat .l{color:var(--dim)}
+  .stat .v{color:var(--green)}
+
+  #stage{width:100%;touch-action:none;display:block;border-radius:14px}
+
+  .btns{display:flex;gap:8px;margin-top:10px}
+  .btns button{flex:1;font-family:inherit;font-size:.95rem;padding:11px 6px;border-radius:12px;
+    background:var(--panel2);border:1px solid var(--line);color:var(--ink);cursor:pointer}
+  .btns button:active{transform:scale(.97)}
+  .btns button.primary{background:var(--violet);border-color:var(--violet);color:#0d1321}
+  .btns button.reveal{background:var(--pink);border-color:var(--pink);color:#0d1321;display:none}
+
+  #msg{min-height:1.5em;text-align:center;font-size:1rem;margin-top:10px}
+  #msg.good{color:var(--green)} #msg.bad{color:var(--pink)} #msg.info{color:var(--amber)}
+
+  .rules{font-size:.82rem;color:var(--dim);line-height:1.6;margin-top:10px;
+    background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .rules b{color:var(--ink)}
+
+  footer{text-align:center;color:var(--dim);font-size:.85rem;margin-top:18px;line-height:1.6}
+  footer b{color:var(--green)}
+
+  /* secret overlay */
+  #secret{position:fixed;inset:0;background:rgba(13,19,33,.97);z-index:50;display:none;
+    overflow-y:auto;padding:28px 20px}
+  #secret .inner{max-width:480px;margin:0 auto;text-align:center}
+  #secret h2{font-size:1.5rem;color:var(--amber);margin-bottom:10px}
+  #secret p{color:var(--ink);font-size:.95rem;line-height:1.7;margin-bottom:14px}
+  #secret p.dim{color:var(--dim);font-size:.88rem}
+  .layers{position:relative;height:190px;margin:18px auto;width:260px}
+  .layer{position:absolute;left:0;width:240px;height:52px;border-radius:10px;
+    border:2px solid var(--boardline);background:linear-gradient(#123a24,#0f2e1d);
+    box-shadow:0 8px 18px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;
+    color:var(--dim);font-size:.8rem}
+  .layer.l1{top:0;left:20px}
+  .layer.l2{top:62px;left:10px}
+  .layer.l3{top:124px}
+  .via{position:absolute;left:150px;top:20px;width:8px;height:150px;background:var(--amber);
+    border-radius:4px;box-shadow:0 0 12px rgba(255,193,69,.7)}
+  .via::after{content:'비아(via) : 층과 층을 잇는 엘리베이터';position:absolute;left:16px;top:60px;
+    width:120px;color:var(--amber);font-size:.72rem;text-align:left;line-height:1.4}
+  #secret button{font-family:inherit;font-size:1.05rem;background:var(--green);color:#0d1321;
+    border:none;border-radius:12px;padding:12px 28px;cursor:pointer;margin-top:6px}
+
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);
+    background:var(--green);color:#08131f;border-radius:99px;padding:10px 22px;
+    font-size:1rem;opacity:0;pointer-events:none;transition:opacity .3s;z-index:60;white-space:nowrap}
+  .toast.show{opacity:1}
+  .toast.err{background:var(--pink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🔌 나도 PCB 설계자!</h1>
+    <p>스마트폰 기판 위의 '전기 길'을 직접 설계해 보세요</p>
+  </header>
+
+  <div class="tabs">
+    <button id="tab1" class="on">LV.1 몸풀기<span class="chk">✅</span></button>
+    <button id="tab2">LV.2 진짜 설계<span class="chk">✅</span></button>
+    <button id="tab3">LV.3 전설의 배선<span class="chk">✅</span></button>
+  </div>
+
+  <div class="card">
+    <p class="goal" id="goal"></p>
+    <div class="stat"><span class="l" id="statL"></span><span class="v mono" id="statV"></span></div>
+    <canvas id="stage"></canvas>
+    <div class="btns">
+      <button id="undoBtn">↩ 한 줄 지우기</button>
+      <button id="resetBtn">🔄 처음부터</button>
+      <button id="revealBtn" class="reveal">🤯 비밀 공개</button>
+    </div>
+    <div id="msg"></div>
+    <div class="rules" id="rules"></div>
+  </div>
+
+  <footer>
+    실제 스마트폰 기판 설계도 이 퍼즐과 똑같은 문제예요.<br>
+    이 길을 설계하는 사람이 바로 <b>PCB(하드웨어) 설계 엔지니어</b>! 🛠
+  </footer>
+</div>
+
+<!-- 비밀 공개 오버레이 -->
+<div id="secret">
+  <div class="inner">
+    <h2>🤯 정답 : 불가능합니다!</h2>
+    <p>이건 수학자들이 증명한 <b style="color:var(--pink)">'세 우물 문제(K3,3)'</b>예요.<br>
+      평평한 한 판 위에서는 <b class="mono">8개</b>까지만 가능하고,<br>9번째 선은 <b>반드시</b> 다른 선과 교차합니다.</p>
+    <p class="dim">그런데… 진짜 스마트폰은 이보다 수천 배 복잡한 연결을 해내죠. 어떻게?</p>
+    <h2 style="color:var(--green);font-size:1.3rem">"기판을 위로 쌓는다!"</h2>
+    <div class="layers">
+      <div class="layer l1">1층 기판</div>
+      <div class="layer l2">2층 기판</div>
+      <div class="layer l3">3층 기판 … 10층+</div>
+      <div class="via"></div>
+    </div>
+    <p>선이 막히면 <b style="color:var(--amber)">비아(via)</b>라는 엘리베이터를 타고<br>
+      다른 층으로 내려가 교차 없이 지나가요.<br>
+      스마트폰 메인보드는 <b>10층 이상</b>의 입체 도시입니다! 🏙</p>
+    <p class="dim">이 입체 길을 설계하는 직업 = <b style="color:var(--green)">PCB 설계 엔지니어</b></p>
+    <button onclick="document.getElementById('secret').style.display='none'">알겠어요! 👍</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var cvs = $('stage'), ctx = cvs.getContext('2d');
+  var DPR = Math.min(2, window.devicePixelRatio || 1);
+  var toastT;
+  function toast(msg, err){
+    var t = $('toast'); t.textContent = msg;
+    t.className = 'toast show' + (err ? ' err' : '');
+    clearTimeout(toastT); toastT = setTimeout(function(){ t.classList.remove('show'); }, 1800);
+  }
+  function buzz(ms){ if(navigator.vibrate) navigator.vibrate(ms || 40); }
+  function setMsg(txt, cls){ var m = $('msg'); m.textContent = txt; m.className = cls || ''; }
+
+  var COLORS = { A:'#ff5e5e', B:'#5aa7ff', C:'#3ddc84', D:'#ffa14a', E:'#9b7bff' };
+  var WIRE9 = ['#ff5e5e','#ffa14a','#ffc145','#3ddc84','#39c6c0','#5aa7ff','#9b7bff','#ff5e8a','#e2e8f5'];
+  var solved = {1:false, 2:false, 3:false};
+  var level = 1;
+
+  /* ================= 레벨 정의 (그리드) ================= */
+  // cell = [row, col] (1-index)
+  var LEVELS = {
+    1: {
+      rows:5, cols:6,
+      blocked: [[2,3],[2,4],[3,3],[3,4]],
+      chipLabel: 'AP 칩',
+      pairs: { A:[[1,1],[1,6]], B:[[3,1],[3,6]], C:[[5,1],[5,6]] },
+      goal: '같은 색 점끼리 <b>손가락으로 드래그</b>해서 연결하세요. 단, 가운데 <b>AP 칩</b> 위로는 지나갈 수 없어요!',
+      stat: '연결한 회로'
+    },
+    2: {
+      rows:5, cols:5,
+      blocked: [],
+      pairs: { A:[[1,1],[1,5]], B:[[2,1],[5,2]], C:[[2,2],[3,5]], D:[[3,2],[5,3]], E:[[4,2],[4,3]] },
+      goal: '이번엔 진짜 설계! <b>5쌍</b>을 모두 연결하세요. 선끼리 교차·겹침 금지, <b>빈 칸이 남아도 OK</b>. 막히면 지우고 다시 — 진짜 설계자처럼!',
+      stat: '연결한 회로'
+    }
+  };
+
+  /* ================= 공통 상태 ================= */
+  var G = null;   // grid game state
+  var F = null;   // free-draw (level3) state
+
+  function resizeCanvas(hRatio){
+    var w = cvs.clientWidth || cvs.parentElement.clientWidth - 28;
+    var h = Math.round(w * hRatio);
+    cvs.style.height = h + 'px';
+    cvs.width = Math.round(w * DPR); cvs.height = Math.round(h * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    return { w:w, h:h };
+  }
+
+  /* ================= 그리드 엔진 (LV1, LV2) ================= */
+  function initGrid(lv){
+    var def = LEVELS[lv];
+    var size = resizeCanvas(def.rows / def.cols);
+    var cell = size.w / def.cols;
+    G = {
+      def:def, cell:cell, w:size.w, h:size.h,
+      paths:{}, done:{}, drawing:null,
+      blockedSet:{}
+    };
+    def.blocked.forEach(function(b){ G.blockedSet[b[0]+','+b[1]] = true; });
+    Object.keys(def.pairs).forEach(function(k){ G.paths[k] = []; G.done[k] = false; });
+    updateGridStat(); drawGrid();
+  }
+  function cellCenter(r, c){ return { x:(c - .5) * G.cell, y:(r - .5) * G.cell }; }
+  function ptToCell(x, y){
+    var c = Math.floor(x / G.cell) + 1, r = Math.floor(y / G.cell) + 1;
+    if(r < 1 || c < 1 || r > G.def.rows || c > G.def.cols) return null;
+    return [r, c];
+  }
+  function sameCell(a, b){ return a && b && a[0] === b[0] && a[1] === b[1]; }
+  function cellOwner(cell){ // returns color key occupying cell (path or endpoint), or null
+    var key = null;
+    Object.keys(G.paths).forEach(function(k){
+      G.paths[k].forEach(function(p){ if(sameCell(p, cell)) key = k; });
+      G.def.pairs[k].forEach(function(p){ if(sameCell(p, cell)) key = key || k; });
+    });
+    return key;
+  }
+  function endpointColor(cell){
+    var found = null;
+    Object.keys(G.def.pairs).forEach(function(k){
+      G.def.pairs[k].forEach(function(p){ if(sameCell(p, cell)) found = k; });
+    });
+    return found;
+  }
+  function updateGridStat(){
+    var total = Object.keys(G.def.pairs).length;
+    var n = Object.keys(G.done).filter(function(k){ return G.done[k]; }).length;
+    $('statL').textContent = G.def.stat;
+    $('statV').textContent = n + ' / ' + total;
+    return n === total;
+  }
+
+  function drawGrid(){
+    var def = G.def;
+    ctx.clearRect(0, 0, G.w, G.h);
+    // board
+    ctx.fillStyle = '#0f2e1d';
+    roundRect(0, 0, G.w, G.h, 14); ctx.fill();
+    ctx.strokeStyle = '#2e8b57'; ctx.lineWidth = 2;
+    roundRect(1, 1, G.w - 2, G.h - 2, 13); ctx.stroke();
+    // grid lines
+    ctx.strokeStyle = 'rgba(62,140,95,.35)'; ctx.lineWidth = 1;
+    for(var i = 1; i < def.cols; i++){ line(i * G.cell, 4, i * G.cell, G.h - 4); }
+    for(var j = 1; j < def.rows; j++){ line(4, j * G.cell, G.w - 4, j * G.cell); }
+    // chip (blocked)
+    if(def.blocked.length){
+      var rs = def.blocked.map(function(b){ return b[0]; }), cs = def.blocked.map(function(b){ return b[1]; });
+      var r0 = Math.min.apply(null, rs), r1 = Math.max.apply(null, rs);
+      var c0 = Math.min.apply(null, cs), c1 = Math.max.apply(null, cs);
+      var x = (c0 - 1) * G.cell + 5, y = (r0 - 1) * G.cell + 5;
+      var w = (c1 - c0 + 1) * G.cell - 10, h = (r1 - r0 + 1) * G.cell - 10;
+      ctx.fillStyle = '#3b4252';
+      roundRect(x, y, w, h, 8); ctx.fill();
+      // chip legs
+      ctx.fillStyle = '#5a657d';
+      for(var lx = x + 10; lx < x + w - 8; lx += 14){ ctx.fillRect(lx, y - 4, 6, 4); ctx.fillRect(lx, y + h, 6, 4); }
+      ctx.fillStyle = '#eef3ff'; ctx.font = '600 ' + Math.round(G.cell * .34) + 'px Jua, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(def.chipLabel, x + w / 2, y + h / 2 - 7);
+      ctx.fillStyle = '#9fb0cc'; ctx.font = Math.round(G.cell * .2) + 'px Jua, sans-serif';
+      ctx.fillText('(통과 금지)', x + w / 2, y + h / 2 + 13);
+    }
+    // paths
+    Object.keys(G.paths).forEach(function(k){
+      var p = G.paths[k];
+      if(p.length < 1) return;
+      ctx.strokeStyle = COLORS[k]; ctx.lineWidth = G.cell * .32;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      var c0 = cellCenter(p[0][0], p[0][1]); ctx.moveTo(c0.x, c0.y);
+      for(var i = 1; i < p.length; i++){ var cc = cellCenter(p[i][0], p[i][1]); ctx.lineTo(cc.x, cc.y); }
+      ctx.stroke();
+    });
+    // endpoints (pads)
+    Object.keys(G.def.pairs).forEach(function(k){
+      G.def.pairs[k].forEach(function(p){
+        var c = cellCenter(p[0], p[1]), r = G.cell * .3;
+        ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, 7);
+        ctx.fillStyle = '#e7b93c'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = COLORS[k]; ctx.stroke();
+        ctx.fillStyle = COLORS[k]; ctx.font = '700 ' + Math.round(r) + 'px Jua, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(k, c.x, c.y + 1);
+        if(G.done[k]){ // glow
+          ctx.beginPath(); ctx.arc(c.x, c.y, r + 4, 0, 7);
+          ctx.strokeStyle = 'rgba(61,220,132,.6)'; ctx.lineWidth = 2; ctx.stroke();
+        }
+      });
+    });
+  }
+  function roundRect(x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function line(x1, y1, x2, y2){ ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+
+  function gridDown(x, y){
+    var cell = ptToCell(x, y); if(!cell) return;
+    var ep = endpointColor(cell);
+    if(ep){ // start (or restart) from endpoint
+      G.paths[ep] = [cell]; G.done[ep] = false; G.drawing = ep;
+      updateGridStat(); drawGrid(); return;
+    }
+    // touch own path → truncate & continue
+    var owner = cellOwner(cell);
+    if(owner && !G.done[owner]){
+      var p = G.paths[owner];
+      for(var i = 0; i < p.length; i++){
+        if(sameCell(p[i], cell)){ G.paths[owner] = p.slice(0, i + 1); G.drawing = owner; break; }
+      }
+      drawGrid();
+    }
+  }
+  function gridMove(x, y){
+    if(!G.drawing) return;
+    var k = G.drawing, cell = ptToCell(x, y);
+    if(!cell) return;
+    var p = G.paths[k], last = p[p.length - 1];
+    if(sameCell(cell, last)) return;
+    // interpolate along row/col one step at a time
+    var guard = 0;
+    while(!sameCell(last, cell) && guard++ < 12){
+      var dr = cell[0] - last[0], dc = cell[1] - last[1];
+      var step;
+      if(Math.abs(dr) >= Math.abs(dc)) step = [last[0] + (dr > 0 ? 1 : -1), last[1]];
+      else step = [last[0], last[1] + (dc > 0 ? 1 : -1)];
+      if(!tryStep(k, step)) return;
+      p = G.paths[k]; last = p[p.length - 1];
+      if(G.done[k]){ G.drawing = null; return; }
+    }
+  }
+  function tryStep(k, cell){
+    var p = G.paths[k];
+    // backtrack
+    if(p.length > 1 && sameCell(p[p.length - 2], cell)){ p.pop(); drawGrid(); return true; }
+    if(G.blockedSet[cell[0] + ',' + cell[1]]){ buzz(); return false; }
+    var ep = endpointColor(cell);
+    var start = p[0];
+    if(ep === k && !sameCell(cell, start)){ // reached target
+      // occupied by other path? endpoints can't be occupied by others, safe
+      p.push(cell); G.done[k] = true; drawGrid();
+      buzz([30, 30, 30]); toast('⚡ ' + k + ' 회로 연결!');
+      if(updateGridStat()) gridWin();
+      return true;
+    }
+    if(ep && ep !== k){ buzz(); return false; }
+    // occupied by any path (incl. own non-tail)?
+    var owner = null;
+    Object.keys(G.paths).forEach(function(kk){
+      G.paths[kk].forEach(function(pp){ if(sameCell(pp, cell)) owner = kk; });
+    });
+    if(owner){ buzz(); return false; }
+    p.push(cell); drawGrid(); return true;
+  }
+  function gridWin(){
+    solved[level] = true; markTabs();
+    setMsg('🏆 레벨 ' + level + ' 클리어! 당신은 이미 설계자입니다!', 'good');
+    buzz([80, 40, 80, 40, 120]);
+    toast('🏆 LEVEL ' + level + ' CLEAR!');
+  }
+
+  /* ================= 자유 배선 엔진 (LV3) ================= */
+  var TOPS = ['전원 칩', 'AP (두뇌)', '메모리'];
+  var BOTS = ['카메라', '스피커', '디스플레이'];
+
+  function initFree(){
+    var size = resizeCanvas(1.05);
+    F = {
+      w:size.w, h:size.h,
+      boxes:[], wires:[], cur:null, curStart:null,
+      connected:{}
+    };
+    var bw = Math.min(104, size.w / 3 - 18), bh = 40;
+    for(var i = 0; i < 3; i++){
+      var cx = size.w * (0.2 + 0.3 * i);
+      F.boxes.push({ id:'T' + i, label:TOPS[i], x:cx - bw / 2, y:14, w:bw, h:bh, top:true, i:i });
+      F.boxes.push({ id:'B' + i, label:BOTS[i], x:cx - bw / 2, y:size.h - 14 - bh, w:bw, h:bh, top:false, i:i });
+    }
+    updateFreeStat(); drawFree();
+    $('revealBtn').style.display = 'none';
+  }
+  function boxAt(x, y){
+    for(var i = 0; i < F.boxes.length; i++){
+      var b = F.boxes[i];
+      if(x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6) return b;
+    }
+    return null;
+  }
+  function inBox(pt, b, pad){
+    pad = pad || 0;
+    return pt.x >= b.x - pad && pt.x <= b.x + b.w + pad && pt.y >= b.y - pad && pt.y <= b.y + b.h + pad;
+  }
+  function inOwnBox(pt, ids){ // ids: [startBoxId, endBoxId]
+    for(var i = 0; i < F.boxes.length; i++){
+      var b = F.boxes[i];
+      if((b.id === ids[0] || b.id === ids[1]) && inBox(pt, b, 6)) return true;
+    }
+    return false;
+  }
+  function passesForeignBox(pts, ids){ // 다른 부품 위 통과 금지
+    for(var p = 0; p < pts.length; p++){
+      for(var i = 0; i < F.boxes.length; i++){
+        var b = F.boxes[i];
+        if(b.id !== ids[0] && b.id !== ids[1] && inBox(pts[p], b, -2)) return true;
+      }
+    }
+    return false;
+  }
+  function updateFreeStat(){
+    var n = Object.keys(F.connected).length;
+    $('statL').textContent = '연결한 배선';
+    $('statV').textContent = n + ' / 9';
+    if(n >= 8){
+      $('revealBtn').style.display = 'block';
+      setMsg('8개 성공?! 인류의 한계에 도달했습니다. 마지막 1개… 정말 될까요? 🤔', 'info');
+    }
+    return n;
+  }
+  function drawFree(){
+    ctx.clearRect(0, 0, F.w, F.h);
+    ctx.fillStyle = '#0f2e1d'; roundRect(0, 0, F.w, F.h, 14); ctx.fill();
+    ctx.strokeStyle = '#2e8b57'; ctx.lineWidth = 2; roundRect(1, 1, F.w - 2, F.h - 2, 13); ctx.stroke();
+    // guide text
+    ctx.fillStyle = 'rgba(143,163,200,.55)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = Math.round(F.w * .038) + 'px Jua, sans-serif';
+    ctx.fillText('위 부품에서 아래 부품까지 손가락으로 쭉—', F.w / 2, F.h / 2 - 12);
+    ctx.fillText('9개 전부 연결에 도전! (교차 = 합선 ⚡)', F.w / 2, F.h / 2 + 12);
+    // wires
+    F.wires.forEach(function(wr){ strokePath(wr.pts, wr.color, 5); });
+    if(F.cur && F.cur.length > 1) strokePath(F.cur, '#ffc145', 5, true);
+    // boxes
+    F.boxes.forEach(function(b){
+      ctx.fillStyle = b.top ? '#6C5CE7' : '#FF5E8A';
+      roundRect(b.x, b.y, b.w, b.h, 8); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '600 ' + Math.round(b.h * .36) + 'px Jua, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 1);
+    });
+  }
+  function strokePath(pts, color, w, dash){
+    if(pts.length < 2) return;
+    ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.setLineDash(dash ? [8, 6] : []);
+    ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+    for(var i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  // segment intersection
+  function ccw(a, b, c){ return (c.y - a.y) * (b.x - a.x) - (b.y - a.y) * (c.x - a.x); }
+  function segX(p1, p2, p3, p4){
+    var d1 = ccw(p3, p4, p1), d2 = ccw(p3, p4, p2), d3 = ccw(p1, p2, p3), d4 = ccw(p1, p2, p4);
+    return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+  }
+  function pathCrosses(newPts, newIds){
+    // vs existing wires
+    for(var w = 0; w < F.wires.length; w++){
+      var pts = F.wires[w].pts, ids = F.wires[w].ids;
+      for(var i = 0; i < newPts.length - 1; i++){
+        if(inOwnBox(newPts[i], newIds) && inOwnBox(newPts[i + 1], newIds)) continue;
+        for(var j = 0; j < pts.length - 1; j++){
+          if(inOwnBox(pts[j], ids) && inOwnBox(pts[j + 1], ids)) continue;
+          if(segX(newPts[i], newPts[i + 1], pts[j], pts[j + 1])) return true;
+        }
+      }
+    }
+    // self-crossing (skip neighboring segments)
+    for(var a = 0; a < newPts.length - 1; a++){
+      for(var b = a + 2; b < newPts.length - 1; b++){
+        if(segX(newPts[a], newPts[a + 1], newPts[b], newPts[b + 1])) return true;
+      }
+    }
+    return false;
+  }
+  function freeDown(x, y){
+    var b = boxAt(x, y);
+    if(!b){ setMsg('부품(색 상자)에서 시작하세요!', 'info'); return; }
+    F.curStart = b; F.cur = [{x:x, y:y}];
+  }
+  function freeMove(x, y){
+    if(!F.cur) return;
+    x = Math.max(4, Math.min(F.w - 4, x)); y = Math.max(4, Math.min(F.h - 4, y));
+    var last = F.cur[F.cur.length - 1];
+    if(Math.hypot(x - last.x, y - last.y) > 5){ F.cur.push({x:x, y:y}); drawFree(); }
+  }
+  function freeUp(x, y){
+    if(!F.cur) return;
+    var pts = F.cur, start = F.curStart;
+    F.cur = null; F.curStart = null;
+    var end = boxAt(x, y);
+    if(!end || end.top === start.top || pts.length < 3){
+      drawFree();
+      if(end && end.top === start.top && end.id !== start.id){ setMsg('위 부품 ↔ 아래 부품끼리만 연결할 수 있어요!', 'bad'); buzz(); }
+      else if(!end){ setMsg('반대편 부품 상자 안에서 손을 떼야 연결돼요!', 'info'); }
+      return;
+    }
+    var ids = [start.id, end.id];
+    var top = start.top ? start : end, bot = start.top ? end : start;
+    var key = top.i * 3 + bot.i;
+    if(F.connected[key]){ setMsg('이미 연결된 배선이에요! 다른 조합을 찾아보세요.', 'info'); drawFree(); return; }
+    if(passesForeignBox(pts, ids)){
+      buzz([60, 40, 60]); toast('🚫 부품 위 통과 금지!', true);
+      setMsg('다른 부품 위로는 지나갈 수 없어요. 돌아서 가야 해요!', 'bad');
+      drawFree(); return;
+    }
+    if(pathCrosses(pts, ids)){
+      buzz([60, 40, 60]); toast('⚡ 지지직! 합선 발생!', true);
+      setMsg('선이 교차하면 합선! 다른 길을 찾아보세요…', 'bad');
+      drawFree(); return;
+    }
+    F.connected[key] = true;
+    F.wires.push({ key:key, ids:ids, pts:pts, color:WIRE9[F.wires.length % 9] });
+    drawFree();
+    var n = updateFreeStat();
+    buzz(30);
+    if(n < 8) setMsg(n + '개 연결! ' + (9 - n) + '개 남았어요.', 'good');
+    if(n === 9){ /* 이론상 불가능하지만 혹시 감지 오류 대비 */ 
+      setMsg('잠깐… 정말요?! 선생님을 불러 검증받으세요! 🔍', 'info');
+    }
+  }
+  function freeUndo(){
+    if(!F.wires.length) return;
+    var wr = F.wires.pop(); delete F.connected[wr.key];
+    updateFreeStat(); drawFree(); setMsg('마지막 배선을 지웠어요.', '');
+  }
+
+  /* ================= 레벨 전환/입력 바인딩 ================= */
+  function markTabs(){
+    [1, 2, 3].forEach(function(i){
+      var t = $('tab' + i);
+      t.classList.toggle('on', level === i);
+      t.classList.toggle('done', solved[i]);
+    });
+  }
+  function loadLevel(lv){
+    level = lv; markTabs(); setMsg('');
+    if(lv === 3){
+      $('goal').innerHTML = '<b style="color:var(--pink)">전설의 미션</b> : 위 부품 3개와 아래 부품 3개를 <b>모두 서로</b>(3×3 = 9개의 선) 연결하세요. 아직 지구에서 성공한 사람이 없습니다…';
+      $('rules').innerHTML = '<b>규칙</b> : 부품 상자에서 시작해 반대편 상자까지 <b>한 번에 드래그</b> · 선끼리 교차하면 <b>합선(자동 삭제)</b> · 기판 밖 탈출 금지 · 8개를 넘기면 특별한 버튼이 나타나요 👀';
+      initFree();
+    } else {
+      var def = LEVELS[lv];
+      $('goal').innerHTML = def.goal;
+      $('rules').innerHTML = '<b>조작법</b> : 색 점(패드)을 꾹 누른 채 드래그 → 길이 그려져요 · 왔던 길로 되돌아가면 지워져요 · 점을 다시 누르면 그 색만 처음부터 · 완성된 선도 점을 눌러 다시 그릴 수 있어요';
+      initGrid(lv);
+    }
+  }
+
+  function getXY(e){
+    var r = cvs.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  cvs.addEventListener('pointerdown', function(e){
+    e.preventDefault(); cvs.setPointerCapture(e.pointerId);
+    var p = getXY(e);
+    if(level === 3) freeDown(p.x, p.y); else gridDown(p.x, p.y);
+  });
+  cvs.addEventListener('pointermove', function(e){
+    e.preventDefault(); var p = getXY(e);
+    if(level === 3) freeMove(p.x, p.y); else gridMove(p.x, p.y);
+  });
+  function up(e){
+    var p = getXY(e);
+    if(level === 3) freeUp(p.x, p.y); else G && (G.drawing = null);
+  }
+  cvs.addEventListener('pointerup', up);
+  cvs.addEventListener('pointercancel', up);
+
+  $('resetBtn').addEventListener('click', function(){ loadLevel(level); });
+  $('undoBtn').addEventListener('click', function(){
+    if(level === 3){ freeUndo(); return; }
+    // grid: clear most recently completed/active path
+    var keys = Object.keys(G.paths).filter(function(k){ return G.paths[k].length > 0; });
+    if(!keys.length) return;
+    var k = keys[keys.length - 1];
+    G.paths[k] = []; G.done[k] = false;
+    updateGridStat(); drawGrid(); setMsg(k + ' 회로를 지웠어요.', '');
+  });
+  $('revealBtn').addEventListener('click', function(){
+    solved[3] = true; markTabs();
+    $('secret').style.display = 'block';
+  });
+  $('tab1').addEventListener('click', function(){ loadLevel(1); });
+  $('tab2').addEventListener('click', function(){ loadLevel(2); });
+  $('tab3').addEventListener('click', function(){ loadLevel(3); });
+
+  window.addEventListener('resize', function(){ loadLevel(level); });
+  if(document.fonts && document.fonts.ready){
+    document.fonts.ready.then(function(){ if(level === 3) drawFree(); else drawGrid(); });
+  }
+  loadLevel(1);
+})();
+</script>
+</body>
+</html>
